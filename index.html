@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YOLOv5 실시간 객체 탐지 웹앱</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- 배경 파티클 -->
+  <div class="bg-grid"></div>
+
+  <!-- 헤더 -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <i class="fas fa-eye logo-icon"></i>
+        <span class="logo-text">YOLOv5 <span class="logo-accent">Web Detector</span></span>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-model" id="modelBadge"><i class="fas fa-circle-notch fa-spin"></i> 모델 로딩 중...</span>
+        <span class="badge badge-fps" id="fpsBadge"><i class="fas fa-tachometer-alt"></i> -- FPS</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="main-content">
+
+    <!-- 왼쪽: 비디오 영역 -->
+    <section class="video-panel" aria-label="객체 탐지 영상">
+
+      <div class="video-wrapper">
+        <!-- 실제 웹캠 스트림 (숨김) -->
+        <video id="webcam" autoplay muted playsinline></video>
+        <!-- 탐지 결과가 그려지는 캔버스 -->
+        <canvas id="detectionCanvas"></canvas>
+
+        <!-- 오버레이: 로딩 / 오류 -->
+        <div class="video-overlay" id="videoOverlay">
+          <div class="overlay-content">
+            <div class="loading-ring"></div>
+            <p id="overlayMessage">모델과 카메라를 초기화 중입니다...</p>
+          </div>
+        </div>
+
+        <!-- 스캔 라인 애니메이션 -->
+        <div class="scan-line" id="scanLine"></div>
+
+        <!-- 코너 데코레이션 -->
+        <div class="corner corner-tl"></div>
+        <div class="corner corner-tr"></div>
+        <div class="corner corner-bl"></div>
+        <div class="corner corner-br"></div>
+      </div>
+
+      <!-- 컨트롤 바 -->
+      <div class="controls-bar">
+        <button class="ctrl-btn btn-primary" id="startBtn" disabled>
+          <i class="fas fa-play"></i> 탐지 시작
+        </button>
+        <button class="ctrl-btn btn-danger" id="stopBtn" disabled>
+          <i class="fas fa-stop"></i> 정지
+        </button>
+        <button class="ctrl-btn btn-secondary" id="screenshotBtn" disabled>
+          <i class="fas fa-camera"></i> 스크린샷
+        </button>
+
+        <div class="divider-v"></div>
+
+        <!-- 모델 선택 -->
+        <div class="select-group">
+          <label for="modelSelect"><i class="fas fa-brain"></i> 모델</label>
+          <select id="modelSelect">
+            <option value="coco-ssd-lite">COCO-SSD Lite (빠름)</option>
+            <option value="coco-ssd" selected>COCO-SSD (균형)</option>
+            <option value="yolov8">YOLOv8 (고성능)</option>
+          </select>
+        </div>
+
+        <!-- 프레임 스킵 -->
+        <div class="select-group">
+          <label for="frameSkip"><i class="fas fa-film"></i> 프레임 스킵</label>
+          <select id="frameSkip">
+            <option value="1" selected>1 (모든 프레임)</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+
+        <!-- 신뢰도 임계값 -->
+        <div class="slider-group">
+          <label for="confidenceSlider">
+            <i class="fas fa-sliders-h"></i> 신뢰도
+            <span id="confidenceValue" class="slider-val">50%</span>
+          </label>
+          <input type="range" id="confidenceSlider" min="10" max="95" value="50" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 정보 패널 -->
+    <aside class="info-panel" aria-label="탐지 결과 정보">
+
+      <!-- 실시간 통계 -->
+      <div class="panel-card stats-card">
+        <h2 class="card-title"><i class="fas fa-chart-bar"></i> 실시간 통계</h2>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-num" id="totalDetected">0</span>
+            <span class="stat-label">탐지된 객체</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num" id="framesProcessed">0</span>
+            <span class="stat-label">처리된 프레임</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num" id="avgConf">--%</span>
+            <span class="stat-label">평균 신뢰도</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num" id="sessionTime">00:00</span>
+            <span class="stat-label">경과 시간</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 현재 프레임 탐지 결과 -->
+      <div class="panel-card detections-card">
+        <h2 class="card-title"><i class="fas fa-crosshairs"></i> 현재 탐지 결과</h2>
+        <ul class="detection-list" id="detectionList">
+          <li class="detection-empty">탐지된 객체가 없습니다</li>
+        </ul>
+      </div>
+
+      <!-- 객체별 누적 횟수 -->
+      <div class="panel-card count-card">
+        <h2 class="card-title"><i class="fas fa-list-ol"></i> 객체별 누적 탐지</h2>
+        <div class="count-list" id="countList">
+          <p class="empty-msg">탐지를 시작하면 집계됩니다</p>
+        </div>
+      </div>
+
+      <!-- 탐지 이력 로그 -->
+      <div class="panel-card log-card">
+        <h2 class="card-title">
+          <i class="fas fa-terminal"></i> 탐지 로그
+          <button class="log-clear-btn" id="clearLogBtn"><i class="fas fa-trash-alt"></i></button>
+        </h2>
+        <ul class="log-list" id="logList">
+          <li class="log-item log-info">[시스템] 초기화 대기 중...</li>
+        </ul>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- 스크린샷 모달 -->
+  <div class="modal-backdrop" id="screenshotModal" role="dialog" aria-modal="true" aria-label="스크린샷">
+    <div class="modal-box">
+      <button class="modal-close" id="closeModal" aria-label="닫기"><i class="fas fa-times"></i></button>
+      <h3 class="modal-title"><i class="fas fa-image"></i> 캡처된 이미지</h3>
+      <img id="screenshotImg" src="" alt="스크린샷" />
+      <a id="downloadLink" class="ctrl-btn btn-primary" download="yolo_detection.png">
+        <i class="fas fa-download"></i> 다운로드
+      </a>
+    </div>
+  </div>
+
+  <!-- TensorFlow.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.13.0/dist/tf.min.js"></script>
+  <!-- COCO-SSD 모델 -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <!-- 메인 JS -->
+  <script src="js/detector.js"></script>
+</body>
+</html>
