@@ -74,6 +74,6 @@ refrigerator, book, clock, vase, scissors, teddy bear, hair drier, toothbrush
 5. **카메라 선택** — `enumerateDevices()`로 멀티 카메라 지원
 
 ---
-
+## 실행해보기 https://www.genspark.ai/api/code_sandbox_light_git/preview/1bb3c05f-286c-43ae-b26f-3461cdf46966/index.html?canvas_history_id=50ad9d221d10e9dcceb3abfb8c3ca0d27817248f
 **작성일**: 2026-05-20  
 **원본 프로젝트**: [rkdud1031-gif/yolov5ReadTime](https://github.com/rkdud1031-gif/yolov5ReadTime)
